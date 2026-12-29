@@ -25,3 +25,7 @@ jobs:
         env:
           PYTHONPATH: src
         run: python3 -m bitdi.cli demo --workdir /tmp/bitdi-ci-demo
+      - name: Run H2 synthetic benchmark
+        env:
+          PYTHONPATH: src
+        run: python3 -m bitdi.cli benchmark --workdir /tmp/bitdi-ci-bench

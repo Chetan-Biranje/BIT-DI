@@ -13,4 +13,7 @@ All notable changes to **BIT-DI** are documented in this file.
 - **M14 Governance Controller** (`bitdi.governance`): fail-closed L1/L2/L3 policy engine, single-use digest-bound approvals, emergency kill switch, and hash-chained audit log.
 - **M4 Identity & M5 Detection** (`bitdi.identity`, `bitdi.detection`): pseudonymized SSH auth log parser and deterministic deduplicated brute-force detector.
 - **Independent Verifier & CLI** (`bitdi.verifier`, `bitdi.cli`): DAG cycle rejection, deterministic evidence verification, and `init` / `verify-chain` / `demo` subcommands.
-- **Open-Source Community Files:** `LICENSE` (AGPL-3.0), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `SUPPORT.md`, `CITATION.cff`, `.github/FUNDING.yml`, `.github/workflows/ci.yml`, `.gitignore`.
+- **Open-Source Community Files:** `LICENSE` (AGPL-3.0), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `SUPPORT.md`, `CITATION.cff`, `CODEOWNERS`, `.github/FUNDING.yml`, `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`, `.github/workflows/ci.yml`, `.gitignore`.
+- **M9 Risk Intelligence** (`bitdi.risk`): deterministic, monotonic risk scoring with SQLite `risk_scores` persistence, wired into `demo`.
+- **Model-Agnostic LLM Adapter** (`bitdi.llm`): thin stdlib OpenAI-compatible client (supports local Ollama) with SSRF/metadata blocking and `prompt_sha256` tracking.
+- **H2 Benchmark Harness** (`bitdi.benchmark`, `data/synthetic_h2_dataset.json`): reproducible synthetic evaluation (`Verifier ON vs. OFF` + `M7` multilingual screening) with Wilson 95% confidence intervals, exposed via `bitdi.cli benchmark`.

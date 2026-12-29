@@ -151,6 +151,17 @@ CREATE TABLE IF NOT EXISTS kill_switch (
     updated_by TEXT NOT NULL DEFAULT 'system',
     updated_at TEXT NOT NULL
 );
+
+-- M9: Risk Intelligence
+CREATE TABLE IF NOT EXISTS risk_scores (
+    id TEXT PRIMARY KEY,
+    target_node_id TEXT NOT NULL,
+    score REAL NOT NULL CHECK (score >= 0.0 AND score <= 100.0),
+    band TEXT NOT NULL,
+    factors_json TEXT NOT NULL,
+    formula_version TEXT NOT NULL,
+    ts_utc TEXT NOT NULL
+);
 """
 
 

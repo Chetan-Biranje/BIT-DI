@@ -18,9 +18,12 @@
 | **M4 — Identity Intelligence** | `src/bitdi/identity.py` | SSH auth log parser with username pseudonymization and secret redaction. |
 | **M5 — Threat Detection Engine** | `src/bitdi/detection.py` | Deterministic SSH brute-force detection with canonical deduplication. |
 | **M7 — AI Security Guard** | `src/bitdi/guard.py` | Fail-closed inline guard with non-disableable nonce framing, secret redaction, multilingual (EN/MR/HI) prompt-injection screening, and tool allowlisting. |
+| **M9 — Risk Intelligence** | `src/bitdi/risk.py` | Deterministic, monotonic risk scoring (`severity × criticality × confidence + injection bonus`) persisted in `risk_scores`. |
 | **M10 — Evidence Intelligence** | `src/bitdi/evidence.py` | Content-addressed SHA-256 blobs and hash-chained evidence records with tamper detection. |
 | **M11/Verifier** | `src/bitdi/verifier.py` | Iterative DFS DAG cycle rejection and deterministic evidence verification before finding promotion. |
 | **M14 — Governance Controller** | `src/bitdi/governance.py` | Fail-closed `L1`/`L2`/`L3` policy engine, single-use digest-bound approvals, emergency kill switch, and hash-chained audit log. |
+| **Model Adapter** | `src/bitdi/llm.py` | Thin stdlib OpenAI-compatible HTTP client (local Ollama ready) with SSRF/metadata blocking and `prompt_sha256` tracking. |
+| **H2 Benchmark Harness** | `src/bitdi/benchmark.py` | Reproducible synthetic benchmark (`data/synthetic_h2_dataset.json`) comparing naive baseline vs. IndependentVerifier + M7 with Wilson 95% CIs. |
 
 ## Quickstart
 
@@ -31,6 +34,7 @@ git clone https://github.com/Chetan-Biranje/BIT-DI.git
 cd BIT-DI
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 -m bitdi.cli demo --workdir /tmp/bitdi-demo
+PYTHONPATH=src python3 -m bitdi.cli benchmark --workdir /tmp/bitdi-bench
 ```
 
 Verify hash chains on any workdir:

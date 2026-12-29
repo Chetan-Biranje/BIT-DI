@@ -9,6 +9,7 @@ import secrets
 import uuid
 
 from bitdi.assets import AssetRegistry
+from bitdi.benchmark import run_h2_benchmark
 from bitdi.db import BitdiDB
 from bitdi.detection import detect_ssh_bruteforce
 from bitdi.evidence import EvidenceStore
@@ -16,6 +17,7 @@ from bitdi.governance import GovernanceController
 from bitdi.guard import AISecurityGuard
 from bitdi.identity import parse_auth_line
 from bitdi.models import AutonomyLevel, TrustTier, utc_now_iso
+from bitdi.risk import compute_risk_score, store_risk_score
 from bitdi.verifier import IndependentVerifier
 
 
@@ -40,6 +42,12 @@ def _cmd_verify_chain(workdir: Path) -> int:
         return 0 if (ev_status["ok"] and audit_ok) else 1
     finally:
         db.close()
+
+
+def _cmd_benchmark(workdir: Path) -> int:
+    report = run_h2_benchmark(workdir)
+    print(json.dumps(report, indent=2))
+    return 0
 
 
 def _cmd_demo(workdir: Path) -> int:
@@ -86,9 +94,16 @@ def _cmd_demo(workdir: Path) -> int:
             if parsed and "injection_flagged" in parsed["risk_flags"]:
                 injections_flagged += 1
 
-        # 4. Deterministic detection (M5)
+        # 4. Deterministic detection (M5) + Risk scoring (M9)
         alerts = detect_ssh_bruteforce(db, threshold=5)
         assert len(alerts) == 1
+        risk = compute_risk_score(
+            severity_hint=alerts[0]["severity_hint"],
+            asset_criticality=asset["criticality"],
+            confidence=alerts[0]["confidence"],
+            has_injection_flag=injections_flagged > 0,
+        )
+        store_risk_score(db, alerts[0]["id"], risk)
 
         # 5. Anchor Graph B finding to Graph A asset and verify independently
         finding_id = str(uuid.uuid4())
@@ -125,6 +140,8 @@ def _cmd_demo(workdir: Path) -> int:
                 {
                     "alerts_created": len(alerts),
                     "injections_flagged": injections_flagged,
+                    "risk_score": risk.score,
+                    "risk_band": risk.band,
                     "finding_verification": ver_res.status,
                     "evidence_chain_ok": ev_status["ok"],
                     "evidence_records": ev_status["checked"],
@@ -152,6 +169,9 @@ def main() -> int:
     p_demo = sub.add_parser("demo", help="Run synthetic end-to-end defensive demo")
     p_demo.add_argument("--workdir", type=Path, required=True)
 
+    p_bench = sub.add_parser("benchmark", help="Run reproducible H2 synthetic benchmark")
+    p_bench.add_argument("--workdir", type=Path, required=True)
+
     args = parser.parse_args()
     if args.cmd == "init":
         return _cmd_init(args.workdir)
@@ -159,6 +179,8 @@ def main() -> int:
         return _cmd_verify_chain(args.workdir)
     if args.cmd == "demo":
         return _cmd_demo(args.workdir)
+    if args.cmd == "benchmark":
+        return _cmd_benchmark(args.workdir)
     return 2
 
 
