@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bitdi"
+version = "0.1.0"
+description = "Behavioral Intelligence for Threat Detection and Investigation (MVP vertical slice)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "AGPL-3.0-or-later" }
+dependencies = []
+
+[project.scripts]
+bitdi = "bitdi.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
