@@ -29,3 +29,7 @@ jobs:
         env:
           PYTHONPATH: src
         run: python3 -m bitdi.cli benchmark --workdir /tmp/bitdi-ci-bench
+      - name: Run v2 semantic and adaptive adversarial benchmark
+        env:
+          PYTHONPATH: src
+        run: python3 -m bitdi.cli benchmark-v2 --workdir /tmp/bitdi-ci-bench-v2
