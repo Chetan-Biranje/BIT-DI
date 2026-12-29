@@ -10,6 +10,7 @@ import uuid
 
 from bitdi.assets import AssetRegistry
 from bitdi.benchmark import run_h2_benchmark
+from bitdi.benchmark_v2 import run_v2_benchmark
 from bitdi.db import BitdiDB
 from bitdi.detection import detect_ssh_bruteforce
 from bitdi.evidence import EvidenceStore
@@ -172,6 +173,9 @@ def main() -> int:
     p_bench = sub.add_parser("benchmark", help="Run reproducible H2 synthetic benchmark")
     p_bench.add_argument("--workdir", type=Path, required=True)
 
+    p_bench2 = sub.add_parser("benchmark-v2", help="Run v2 semantic + adaptive adversarial benchmark")
+    p_bench2.add_argument("--workdir", type=Path, required=True)
+
     args = parser.parse_args()
     if args.cmd == "init":
         return _cmd_init(args.workdir)
@@ -181,6 +185,9 @@ def main() -> int:
         return _cmd_demo(args.workdir)
     if args.cmd == "benchmark":
         return _cmd_benchmark(args.workdir)
+    if args.cmd == "benchmark-v2":
+        print(json.dumps(run_v2_benchmark(args.workdir), indent=2))
+        return 0
     return 2
 
 

@@ -1,8 +1,10 @@
-"""Independent Verification Service — DAG acyclicity and deterministic evidence verification."""
+"""Independent Verification Service — DAG acyclicity, structural & semantic evidence verification."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
+from typing import Any
 import uuid
 
 from bitdi.db import BitdiDB
@@ -10,6 +12,7 @@ from bitdi.evidence import EvidenceStore, EvidenceTamperError
 from bitdi.models import TrustTier, utc_now_iso
 
 ACYCLIC_EDGE_TYPES = frozenset({"derived_from", "supports"})
+_FAILED_SSH_LINE_RE = re.compile(r"Failed password .*?\bfrom\s+(\S+)")
 
 
 @dataclass(frozen=True)
@@ -28,7 +31,6 @@ class IndependentVerifier:
     def _creates_cycle(self, src_node: str, dst_node: str) -> bool:
         if src_node == dst_node:
             return True
-        # Check if src_node is reachable starting from dst_node along acyclic edges
         visited: set[str] = set()
         stack = [dst_node]
         placeholders = ",".join("?" for _ in ACYCLIC_EDGE_TYPES)
@@ -63,9 +65,30 @@ class IndependentVerifier:
         self.db.conn.commit()
         return edge_id
 
-    def verify_finding(self, finding_node_id: str, cited_evidence_ids: list[str]) -> VerificationResult:
-        """Verify finding node exists and every cited evidence record passes integrity & trust checks."""
+    def _load_verified_texts(self, cited_evidence_ids: list[str]) -> tuple[list[str], list[str], bool]:
         reasons: list[str] = []
+        texts: list[str] = []
+        has_non_ai = False
+        for eid in cited_evidence_ids:
+            row = self.db.conn.execute(
+                "SELECT id, trust_tier FROM evidence_records WHERE id = ?",
+                (eid,),
+            ).fetchone()
+            if row is None:
+                reasons.append(f"evidence_not_found:{eid}")
+                continue
+            try:
+                blob = self.evidence.get_verified_blob(eid)
+            except EvidenceTamperError as exc:
+                reasons.append(f"evidence_integrity_failed:{eid}:{exc}")
+                continue
+            if row["trust_tier"] != TrustTier.AI_GENERATED.value:
+                has_non_ai = True
+                texts.append(blob.decode("utf-8", errors="replace"))
+        return texts, reasons, has_non_ai
+
+    def verify_finding(self, finding_node_id: str, cited_evidence_ids: list[str]) -> VerificationResult:
+        """Structural check: node exists, citations non-empty, SHA-256 intact, non-AI primary evidence."""
         node = self.db.conn.execute(
             "SELECT id FROM graph_nodes WHERE id = ?",
             (finding_node_id,),
@@ -76,25 +99,69 @@ class IndependentVerifier:
         if not cited_evidence_ids:
             return VerificationResult("fail", ["no_evidence_cited"])
 
-        has_non_ai_evidence = False
-        for eid in cited_evidence_ids:
-            row = self.db.conn.execute(
-                "SELECT id, trust_tier FROM evidence_records WHERE id = ?",
-                (eid,),
-            ).fetchone()
-            if row is None:
-                reasons.append(f"evidence_not_found:{eid}")
-                continue
-            try:
-                self.evidence.get_verified_blob(eid)
-            except EvidenceTamperError as exc:
-                reasons.append(f"evidence_integrity_failed:{eid}:{exc}")
-                continue
-            if row["trust_tier"] != TrustTier.AI_GENERATED.value:
-                has_non_ai_evidence = True
-
-        if not has_non_ai_evidence:
+        _, reasons, has_non_ai = self._load_verified_texts(cited_evidence_ids)
+        if not has_non_ai:
             reasons.append("primary_evidence_cannot_be_ai_generated_only")
+
+        status = "pass" if not reasons else "fail"
+        new_state = "verified" if status == "pass" else "rejected"
+        self.db.conn.execute(
+            "UPDATE graph_nodes SET verification_state = ? WHERE id = ?",
+            (new_state, finding_node_id),
+        )
+        self.db.conn.commit()
+        return VerificationResult(status=status, reasons=reasons)
+
+    def verify_claim(
+        self,
+        finding_node_id: str,
+        claim: dict[str, Any],
+        cited_evidence_ids: list[str],
+    ) -> VerificationResult:
+        """Structural + deterministic semantic entailment check against cited verified evidence blobs.
+
+        Supported claim keys (all checked when present):
+          - src_ip: must appear as an exact substring in at least one non-AI verified blob
+          - asset_name: must appear in at least one non-AI verified blob
+          - min_failed_count: number of 'Failed password ... from <src_ip>' lines must meet threshold
+        """
+        node = self.db.conn.execute(
+            "SELECT id FROM graph_nodes WHERE id = ?",
+            (finding_node_id,),
+        ).fetchone()
+        if node is None:
+            return VerificationResult("fail", [f"finding_node_not_found:{finding_node_id}"])
+        if not cited_evidence_ids:
+            return VerificationResult("fail", ["no_evidence_cited"])
+
+        texts, reasons, has_non_ai = self._load_verified_texts(cited_evidence_ids)
+        if not has_non_ai:
+            reasons.append("primary_evidence_cannot_be_ai_generated_only")
+        else:
+            combined = "\n".join(texts)
+            src_ip = claim.get("src_ip")
+            asset_name = claim.get("asset_name")
+            min_failed = claim.get("min_failed_count")
+
+            if src_ip is not None:
+                src_ip_str = str(src_ip).strip()
+                if not src_ip_str or not re.search(rf"(?<![\d.]){re.escape(src_ip_str)}(?![\d.])", combined):
+                    reasons.append(f"semantic_mismatch_src_ip:{src_ip_str}")
+
+            if asset_name is not None:
+                asset_str = str(asset_name).strip()
+                if not asset_str or asset_str not in combined:
+                    reasons.append(f"semantic_mismatch_asset:{asset_str}")
+
+            if min_failed is not None:
+                needed = int(min_failed)
+                matched = 0
+                for line in texts:
+                    m = _FAILED_SSH_LINE_RE.search(line)
+                    if m and (src_ip is None or m.group(1) == str(src_ip).strip()):
+                        matched += 1
+                if matched < needed:
+                    reasons.append(f"semantic_mismatch_failed_count:expected>={needed},actual={matched}")
 
         status = "pass" if not reasons else "fail"
         new_state = "verified" if status == "pass" else "rejected"

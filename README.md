@@ -24,6 +24,9 @@
 | **M14 — Governance Controller** | `src/bitdi/governance.py` | Fail-closed `L1`/`L2`/`L3` policy engine, single-use digest-bound approvals, emergency kill switch, and hash-chained audit log. |
 | **Model Adapter** | `src/bitdi/llm.py` | Thin stdlib OpenAI-compatible HTTP client (local Ollama ready) with SSRF/metadata blocking and `prompt_sha256` tracking. |
 | **H2 Benchmark Harness** | `src/bitdi/benchmark.py` | Reproducible synthetic benchmark (`data/synthetic_h2_dataset.json`) comparing naive baseline vs. IndependentVerifier + M7 with Wilson 95% CIs. |
+| **CaMeL-Style Taint Tracking** | `src/bitdi/taint.py` | Deterministic capability enforcement blocking tainted/AI-generated values from steering `L2`/`L3` control parameters. |
+| **Statistical Eval Helpers** | `src/bitdi/stats.py` | Pure-Python Wilson 95% CI, continuity-corrected McNemar test, Brier score, and ECE. |
+| **v2 Adversarial Benchmark** | `src/bitdi/benchmark_v2.py` | Structural vs. semantic verification (`verify_claim`) + honest EN/MR/HI/Devanagari adaptive bypass reporting with taint fallback. |
 
 ## Quickstart
 
@@ -35,6 +38,7 @@ cd BIT-DI
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 -m bitdi.cli demo --workdir /tmp/bitdi-demo
 PYTHONPATH=src python3 -m bitdi.cli benchmark --workdir /tmp/bitdi-bench
+PYTHONPATH=src python3 -m bitdi.cli benchmark-v2 --workdir /tmp/bitdi-bench-v2
 ```
 
 Verify hash chains on any workdir:
@@ -46,6 +50,7 @@ PYTHONPATH=src python3 -m bitdi.cli verify-chain --workdir /tmp/bitdi-demo
 ## Documentation & Community
 
 - **Architecture & Research Spec v2.0:** [docs/ARCHITECTURE_SPEC_v2.0.md](docs/ARCHITECTURE_SPEC_v2.0.md)
+- **Literature Review & Prior Art:** [docs/03_literature_review.md](docs/03_literature_review.md)
 - **Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 - **Code of Conduct:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - **Security Policy:** [SECURITY.md](SECURITY.md)
